@@ -343,6 +343,9 @@ class Player:
                 int(self.ev.eval_num(p["x2"])), int(self.ev.eval_num(p["y2"])))
 
     def move_to(self, x, y, speed=0):
+        # like windows: a target past the screen edge stops at the edge
+        w, h = self.b.screen_size()
+        x, y = min(max(int(x), 0), w - 1), min(max(int(y), 0), h - 1)
         if speed > 0:
             sx, sy = self.b.cursor_pos()
             steps = max(2, int(speed * 1.5))
