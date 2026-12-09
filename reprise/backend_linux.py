@@ -55,6 +55,7 @@ class Backend:
         sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
         run = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
         self.sock_path = os.path.join(run, "hypr", sig, ".socket.sock")
+        self._lua = None
         self.keymap = Keymap(_detect_layout())
         self.pressed = set()
         self.pressed_names = set()
@@ -141,6 +142,18 @@ class Backend:
         finally:
             s.close()
 
+    def lua(self):
+        # hyprland 0.57 with a hyprland.lua config reads every dispatch as lua and drops keyword
+        if self._lua is None:
+            try:
+                self._lua = "hl.dispatch" in self.ipc("dispatch focuswindow address:0x0")
+            except RuntimeError:
+                return False
+        return self._lua
+
+    def dispatch(self, classic, lua):
+        return self.ipc("dispatch " + (lua if self.lua() else classic))
+
     def ipc_json(self, cmd):
         try:
             return json.loads(self.ipc("j/" + cmd))
@@ -173,7 +186,8 @@ class Backend:
             self._ui.syn()
 
     def move(self, x, y):
-        self.ipc(f"dispatch movecursor {int(x)} {int(y)}")
+        x, y = int(x), int(y)
+        self.dispatch(f"movecursor {x} {y}", f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})")
 
     def nudge(self):
         # movecursor alone does not send pointer motion to the app under the cursor
@@ -277,17 +291,24 @@ class Backend:
         self._hidden_ws = {c["address"]: c["workspace"]["id"] for c in cs}
         self._focus_before = (self.active_window() or {}).get("id")
         for c in cs:
-            self.ipc(f"dispatch movetoworkspacesilent special:reprise,address:{c['address']}")
+            self._to_workspace(c["address"], "special:reprise")
         time.sleep(0.2)
         return True
+
+    def _to_workspace(self, address, ws):
+        self.dispatch(f"movetoworkspacesilent {ws},address:{address}",
+                      f'hl.dsp.window.move({{ window = "address:{address}", workspace = "{ws}", follow = false }})')
+
+    def _focus(self, address):
+        self.dispatch(f"focuswindow address:{address}", f'hl.dsp.focus({{ window = "address:{address}" }})')
 
     def show_self(self):
         if not self._hidden_ws:
             return
         for addr, ws in self._hidden_ws.items():
-            self.ipc(f"dispatch movetoworkspacesilent {ws},address:{addr}")
+            self._to_workspace(addr, ws)
         target = self._focus_before if self._focus_before in self._hidden_ws else next(iter(self._hidden_ws))
-        self.ipc(f"dispatch focuswindow address:{target}")
+        self._focus(target)
         self._hidden_ws = None
 
     def windows(self):
@@ -340,14 +361,14 @@ class Backend:
         w = self.find_window(spec)
         if not w:
             return False
-        self.ipc(f"dispatch focuswindow address:{w['id']}")
+        self._focus(w["id"])
         return True
 
     def close_window(self, spec):
         w = self.find_window(spec)
         if not w:
             return False
-        self.ipc(f"dispatch closewindow address:{w['id']}")
+        self.dispatch(f"closewindow address:{w['id']}", f'hl.dsp.window.close({{ window = "address:{w["id"]}" }})')
         return True
 
     def self_focused(self):
@@ -408,9 +429,15 @@ class Backend:
             if any(b.get("modmask") == mask and (b.get("keycode") == code or b.get("key", "").lower() == key)
                    for b in binds):
                 continue
+            if self.lua():
+                spec = " + ".join([*(masks[m][1] for m in sorted(mods)), f"code:{code}"])
+                request = f'eval hl.bind("{spec}", hl.dsp.exec_cmd("true"))'
+            else:
+                spec = f"{modstr},code:{code}"
+                request = f"keyword bind {spec},exec,true"
             try:
-                if self.ipc(f"keyword bind {modstr},code:{code},exec,true").strip() == "ok":
-                    self._blocks.append(f"{modstr},code:{code}")
+                if self.ipc(request).strip() == "ok":
+                    self._blocks.append(spec)
             except RuntimeError:
                 pass
 
@@ -418,7 +445,7 @@ class Backend:
         blocks, self._blocks = self._blocks, []
         for b in blocks:
             try:
-                self.ipc(f"keyword unbind {b}")
+                self.ipc(f'eval hl.unbind("{b}")' if self.lua() else f"keyword unbind {b}")
             except RuntimeError:
                 pass
 
