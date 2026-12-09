@@ -323,6 +323,7 @@ def generate(project, settings, image_size=lambda path: None):
         if hk:
             lines.append(f"{hk}::")
         lines.append(f"{macro_labels[mi]}:")
+        lines.append("reprise_running := 1")
         rep = int(m.get("repeat", 1))
         lines.append("loop" if rep == 0 else f"loop, {rep}")
         lines.append("{")
@@ -363,11 +364,12 @@ def generate(project, settings, image_size=lambda path: None):
             mapping.append((start, len(lines) - 1))
         lines += ["}", "return", ""]
         maps.append(mapping)
-    hot = settings.get("hotkeys", {})
-    if hot.get("stop"):
+    key = settings.get("hotkeys", {}).get("toggle")
+    if key and macros:
         # the first macro auto-runs when it has no hotkey, reload would just start it again
-        auto_runs = macros and not (macros[0].get("hotkey") or "").strip()
-        lines.append(f"{hot['stop']}::{'exitapp' if auto_runs else 'reload'}")
-    if hot.get("pause"):
-        lines.append(f"{hot['pause']}::pause")
+        if not (macros[0].get("hotkey") or "").strip():
+            lines.append(f"{key}::exitapp")
+        else:
+            lines += [f"{key}::", "if (reprise_running)", INDENT + "reload", f"gosub, {macro_labels[0]}",
+                      "reprise_running := 0", "return"]
     return "\n".join(lines) + "\n", maps, images

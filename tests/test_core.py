@@ -427,9 +427,11 @@ class AhkTests(unittest.TestCase):
         self.assertIn("goto, here", solo)
 
     def test_stop_key_does_not_rerun_an_autorun_macro(self):
-        hot = {"hotkeys": {"stop": "f12", "pause": "f8"}}
-        self.assertIn("f12::exitapp", self.gen([], hot))
-        self.assertIn("f12::reload", self.gen([], hot, hotkey="f5"))
+        hot = {"hotkeys": {"toggle": "f8"}}
+        self.assertIn("f8::exitapp", self.gen([], hot))
+        body = self.gen([], hot, hotkey="f5")
+        self.assertIn("f8::\nif (reprise_running)\n    reload\ngosub, macro1", body)
+        self.assertNotIn("pause", body)
 
     def test_disabled_rows_are_commented(self):
         a = new_action("sleep", ms=5)

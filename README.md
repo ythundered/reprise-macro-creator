@@ -103,9 +103,9 @@ to build the single-file version yourself: `pip install pyinstaller`, then `pyin
 
 ## using it
 
-1. press record, do the task in any window, then press <kbd>f9</kbd> again.
+1. press record, do the task in any window, then press <kbd>f8</kbd> to stop recording.
 2. double-click a row to change it, drag rows to reorder them, untick a row to skip it.
-3. press play. <kbd>f12</kbd> stops it at any time.
+3. press <kbd>f8</kbd> to play it, and <kbd>f8</kbd> again to stop it.
 
 you can also build macros by hand from the commands on the left. <kbd>f1</kbd> opens the full guide, and file > open example loads a small macro that only shows messages.
 
@@ -114,14 +114,11 @@ you can also build macros by hand from the commands on the left. <kbd>f1</kbd> o
 
 <br>
 
-these four work from any window and can be changed in settings:
+one key works from any window and can be changed in settings:
 
 | key | what it does |
 | :--- | :--- |
-| <kbd>f9</kbd> | record / stop recording |
-| <kbd>f10</kbd> | play the current macro |
-| <kbd>f8</kbd> | pause / resume |
-| <kbd>f12</kbd> | stop |
+| <kbd>f8</kbd> | play the current macro, or stop it (also stops recording) |
 
 these work in the list:
 

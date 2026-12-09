@@ -675,7 +675,7 @@ class SettingsDialog(QDialog):
         hk = QWidget()
         hf = QFormLayout(hk)
         self.hk = {}
-        for k, label in (("record", "record / stop recording"), ("play", "play"), ("pause", "pause / resume"), ("stop", "stop")):
+        for k, label in (("toggle", "start / stop"),):
             e = HotkeyEdit(app, self.s["hotkeys"].get(k, ""))
             hf.addRow(label, e)
             self.hk[k] = e
@@ -751,10 +751,10 @@ class SettingsDialog(QDialog):
 
 HELP_START = """
 <h3>the short version</h3>
-<p><b>1. record.</b> press record (or {record}), go to the window you want to automate and do the task. press {record} again to stop.
+<p><b>1. record.</b> press record, go to the window you want to automate and do the task. press {toggle} to stop.
 each thing you did becomes a row in the list.</p>
 <p><b>2. tidy up.</b> double-click a row to change it. drag rows to reorder them. untick a row to skip it without deleting it.</p>
-<p><b>3. play.</b> press play (or {play}). <b>{stop} stops it at any time</b>, and {pause} pauses it. any keys the macro was holding get let go.</p>
+<p><b>3. play.</b> press play (or {toggle}). <b>{toggle} stops it again at any time</b>. any keys the macro was holding get let go.</p>
 <h3>building by hand</h3>
 <p>click anything in the commands list on the left. it opens a small form, and when you press ok the new row goes under the selected one.
 loop and if add their closing row for you. select some rows and press wrap in loop to repeat just those.</p>
@@ -766,10 +766,7 @@ loop and if add their closing row for you. select some rows and press wrap in lo
 
 HELP_KEYS = """
 <table cellspacing="6">
-<tr><td><b>{record}</b></td><td>record / stop recording</td></tr>
-<tr><td><b>{play}</b></td><td>play the current macro</td></tr>
-<tr><td><b>{pause}</b></td><td>pause / resume</td></tr>
-<tr><td><b>{stop}</b></td><td>stop</td></tr>
+<tr><td><b>{toggle}</b></td><td>play the current macro, or stop it (and stop recording)</td></tr>
 <tr><td>&nbsp;</td><td></td></tr>
 <tr><td><b>enter</b></td><td>edit the selected row</td></tr>
 <tr><td><b>space</b></td><td>turn the selected rows on or off</td></tr>
@@ -808,7 +805,7 @@ class HelpDialog(QDialog):
         self.resize(640, 560)
         root = QVBoxLayout(self)
         tabs = QTabWidget()
-        names = {k: (hotkeys.get(k) or "(no hotkey)") for k in ("record", "play", "pause", "stop")}
+        names = {"toggle": hotkeys.get("toggle") or "(no hotkey)"}
         for title, html in (("start here", HELP_START.format(**names)), ("keys", HELP_KEYS.format(**names)),
                             ("expressions", HELP_EXPR)):
             view = QTextBrowser()

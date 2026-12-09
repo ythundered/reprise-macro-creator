@@ -27,7 +27,7 @@ UNDO_LIMIT = 100
 CAPTURE_TIMEOUT_MS = 8000
 
 DEFAULT_SETTINGS = {
-    "hotkeys": {"record": "f9", "play": "f10", "stop": "f12", "pause": "f8"},
+    "hotkeys": {"toggle": "f8"},
     "rec_keys": True, "rec_mouse": True, "rec_wheel": True, "rec_moves": False, "rec_delays": True,
     "merge_text": True, "merge_double": True, "ignore_self": True, "move_interval": 40, "default_delay": 10,
     "follow": True, "confirm_delete": True, "block_hotkeys": True, "spy": False, "script": True, "last_path": "",
@@ -669,12 +669,12 @@ class MainWindow(QMainWindow):
         self.welcome.setVisible(n == 0)
 
     def _update_welcome(self):
-        h = self.settings["hotkeys"]
-        rec, play, stop = h.get("record") or "record", h.get("play") or "play", h.get("stop") or "stop"
-        self.welcome_steps[0].setText(f"press record ({rec}), do the task in any window, press {rec} again.")
+        key = self.settings["hotkeys"].get("toggle")
+        self.welcome_steps[0].setText(f"press record, do the task in any window, then press {key or 'stop'} to finish.")
         self.welcome_steps[1].setText("or click a command on the left to add steps by hand.")
-        self.welcome_steps[2].setText(f"press play ({play}) to run it. {stop} stops it at any time.")
-        self.welcome_record.setText(f"record ({rec})")
+        self.welcome_steps[2].setText(f"press {key} to run it, and {key} again to stop it." if key
+                                      else "press play to run it, and stop to end it.")
+        self.welcome_record.setText("record")
 
     def _update_title(self):
         name = os.path.basename(self.path) if self.path else "untitled"
@@ -700,8 +700,8 @@ class MainWindow(QMainWindow):
         colors = {"rec": ("record", C["rec"]), "play": ("play", C["ok"]), "pause": ("pause", C["warn"])}
         self.banner_icon.setPixmap(icons.pixmap(*colors[mode], 16))
         self.banner_pause.setVisible(mode != "rec")
-        self.banner_pause.setText(f"resume ({hk.get('pause')})" if mode == "pause" else f"pause ({hk.get('pause')})")
-        stop_key = hk.get("record") if mode == "rec" else hk.get("stop")
+        self.banner_pause.setText("resume" if mode == "pause" else "pause")
+        stop_key = hk.get("toggle")
         self.banner_stop.setText(f"stop ({stop_key})" if stop_key else "stop")
         self._update_banner(mode)
         self.banner.show()
@@ -1118,15 +1118,16 @@ class MainWindow(QMainWindow):
         self._update_hotkeys()
 
     def _update_hotkeys(self):
-        hk = [(self.settings["hotkeys"].get(k, ""), k) for k in ("record", "play", "stop", "pause")]
-        hk = [(s, k) for s, k in hk if s]
+        key = self.settings["hotkeys"].get("toggle", "")
+        hk = [(key, "toggle")] if key else []
         hk += [(m["hotkey"], f"macro:{i}") for i, m in enumerate(self.project["macros"]) if m.get("hotkey")]
         self._hotkeys = hk
         self.backend.block_hotkeys([spec for spec, _a in hk] if self.settings.get("block_hotkeys", True) else [])
-        h = self.settings["hotkeys"]
-        for a, k in ((self.a_record, "record"), (self.a_play, "play"), (self.a_stop, "stop"), (self.a_pause, "pause")):
-            a.setToolTip(f"{k} ({h.get(k) or 'no hotkey'})")
-        self.hint_label.setText("   ".join(f"{h[k]} {k}" for k in ("record", "play", "pause", "stop") if h.get(k)))
+        for a, k in ((self.a_record, "record"), (self.a_pause, "pause")):
+            a.setToolTip(k)
+        for a, k in ((self.a_play, "play"), (self.a_stop, "stop")):
+            a.setToolTip(f"{k} ({key or 'no hotkey'})")
+        self.hint_label.setText(f"{key} start / stop" if key else "")
         self._update_welcome()
 
     def capture_next_key(self, cb, with_mods=False, buttons=False):
@@ -1179,16 +1180,15 @@ class MainWindow(QMainWindow):
             self.bridge.rec_count.emit(self.recorder.count)
 
     def _on_hotkey(self, action):
-        if action not in ("stop", "pause") and QApplication.activeModalWidget() is not None:
+        if not self.busy and QApplication.activeModalWidget() is not None:
             return
-        if action == "record":
-            self.toggle_record()
-        elif action == "play":
-            self.play()
-        elif action == "stop":
-            self.stop_all()
-        elif action == "pause":
-            self.toggle_pause()
+        if action == "toggle":
+            if self.recorder.active:
+                self.toggle_record()
+            elif self.player.running:
+                self.stop_all()
+            else:
+                self.play()
         elif action.startswith("macro:"):
             i = int(action.split(":")[1])
             if not self.busy and i < len(self.project["macros"]):
@@ -1510,7 +1510,10 @@ class MainWindow(QMainWindow):
             with open(SETTINGS_PATH, encoding="utf-8") as f:
                 data = json.load(f)
             hk = dict(s["hotkeys"])
-            hk.update({k: str(v).lower() for k, v in data.get("hotkeys", {}).items()})
+            # older versions had separate record, play, pause and stop keys, one start/stop key replaced them
+            saved = data.get("hotkeys", {})
+            if "toggle" in saved:
+                hk["toggle"] = str(saved["toggle"]).lower()
             s.update(data)
             s["hotkeys"] = hk
         except (OSError, ValueError, AttributeError):

@@ -230,21 +230,25 @@ class DialogTests(UiCase):
         d.reject()
 
     def test_settings_refuses_clashing_hotkeys(self):
+        self.w.macro["hotkey"] = "f9"
         d = SettingsDialog(self.w, self.w.settings)
-        d.hk["play"].setText("f9")
+        d.hk["toggle"].setText("f9")
         d._accept()
         self.assertFalse(d.result())
         self.assertIn("f9", d.error.text())
-        d.hk["play"].setText("nosuchkey")
+        d.hk["toggle"].setText("nosuchkey")
         d._accept()
         self.assertIn("nosuchkey", d.error.text())
         d.reject()
 
     def test_help_mentions_the_real_hotkeys(self):
         from PySide6.QtWidgets import QTextBrowser
-        d = HelpDialog(self.w, {"record": "f6", "play": "f7", "pause": "", "stop": "f1"})
+        d = HelpDialog(self.w, {"toggle": "f6"})
         text = " ".join(v.toPlainText() for v in d.findChildren(QTextBrowser))
         self.assertIn("f6", text)
+        d.reject()
+        d = HelpDialog(self.w, {"toggle": ""})
+        text = " ".join(v.toPlainText() for v in d.findChildren(QTextBrowser))
         self.assertIn("(no hotkey)", text)
         d.reject()
 
@@ -311,11 +315,11 @@ class HotkeyTests(UiCase):
     def test_record_toggle_and_hotkey_not_recorded(self):
         w = self.w
         self.b.focused_self = False
-        self.press("f9")
+        w.toggle_record()
         self.assertTrue(w.recorder.active)
         self.press("a")
         self.press("b")
-        self.press("f9")
+        self.press("f8")
         self.assertFalse(w.recorder.active)
         self.assertEqual(self.rows(), ["text"])
         self.assertEqual(w.macro["actions"][0]["p"]["text"], "ab")
@@ -327,9 +331,24 @@ class HotkeyTests(UiCase):
         self.assertEqual(w.macro["hotkey"], "f5")
         self.assertIn("f5", w.tabs.tabText(0))
         self.assertIn("f5", self.b.blocked)
-        w.hotkey_edit.setText("f9")
+        w.hotkey_edit.setText("f8")
         w._on_macro_hotkey()
         self.assertEqual(w.macro["hotkey"], "f5")
+
+    def test_one_key_starts_and_stops(self):
+        w = self.w
+        self.add(new_action("sleep", ms=60000))
+        self.press("f8")
+        spin(0.05)
+        self.assertTrue(w.player.running)
+        self.press("f8")
+        end = time.monotonic() + 5
+        while w.busy and time.monotonic() < end:
+            spin(0.01)
+        self.assertFalse(w.player.running)
+        for old in ("f9", "f10", "f12"):
+            self.press(old)
+            self.assertFalse(w.busy, old)
 
 
 class PlaybackTests(UiCase):
