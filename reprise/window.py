@@ -348,7 +348,7 @@ class MainWindow(QMainWindow):
         h.addSpacing(6)
         h.addWidget(self._bar_label("hotkey"))
         self.hotkey_edit = HotkeyEdit(self)
-        self.hotkey_edit.setFixedWidth(130)
+        self.hotkey_edit.setFixedWidth(160)
         self.hotkey_edit.setToolTip("plays this macro from any window")
         h.addWidget(self.hotkey_edit)
         h.addSpacing(6)

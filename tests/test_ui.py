@@ -335,6 +335,24 @@ class HotkeyTests(UiCase):
         w._on_macro_hotkey()
         self.assertEqual(w.macro["hotkey"], "f5")
 
+    def test_macro_hotkey_can_be_removed(self):
+        w = self.w
+        w.hotkey_edit.setText("y")
+        w._on_macro_hotkey()
+        self.assertEqual(w.macro["hotkey"], "y")
+        self.assertTrue(w.hotkey_edit.clear_btn.isEnabled())
+        w.hotkey_edit.clear_btn.click()
+        self.assertEqual(w.macro["hotkey"], "")
+        self.assertNotIn("[y]", w.tabs.tabText(0))
+        self.assertNotIn("y", self.b.blocked)
+        self.assertFalse(w.hotkey_edit.clear_btn.isEnabled())
+        w.hotkey_edit._set("y", [])
+        self.assertEqual(w.macro["hotkey"], "y")
+        w.hotkey_edit._set("esc", [])
+        self.assertEqual(w.macro["hotkey"], "y")
+        w.hotkey_edit._set("backspace", [])
+        self.assertEqual(w.macro["hotkey"], "")
+
     def test_one_key_starts_and_stops(self):
         w = self.w
         self.add(new_action("sleep", ms=60000))

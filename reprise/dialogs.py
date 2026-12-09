@@ -218,14 +218,34 @@ class HotkeyEdit(QWidget):
         lay.setSpacing(4)
         self.line = QLineEdit(value)
         self.line.setPlaceholderText("none")
-        self.line.setToolTip("press set, then press the key. prefixes: ^ ctrl, ! alt, + shift, # win")
+        self.line.setToolTip("press set, then press the key. backspace while setting removes it, esc cancels.\n"
+                             "prefixes: ^ ctrl, ! alt, + shift, # win")
         self.line.editingFinished.connect(self.edited)
+        self.line.textChanged.connect(self._sync)
         self.btn = CaptureButton(app, self._set, "set", with_mods=True)
+        self.clear_btn = QPushButton("x")
+        self.clear_btn.setToolTip("remove the hotkey")
+        self.clear_btn.setFixedWidth(self.clear_btn.fontMetrics().horizontalAdvance("x") + 18)
+        self.clear_btn.clicked.connect(self.clear)
         lay.addWidget(self.line, 1)
         lay.addWidget(self.btn)
+        lay.addWidget(self.clear_btn)
+        self._sync()
+
+    def _sync(self):
+        self.clear_btn.setEnabled(bool(self.line.text().strip()))
 
     def _set(self, name, mods):
+        if name == "esc" and not mods:
+            return
+        if name in ("backspace", "delete") and not mods:
+            self.clear()
+            return
         self.line.setText(format_hotkey(name, mods))
+        self.edited.emit()
+
+    def clear(self):
+        self.line.clear()
         self.edited.emit()
 
     def text(self):
